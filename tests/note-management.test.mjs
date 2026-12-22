@@ -131,10 +131,10 @@ function assertSamples(actual, expected) {
   });
 }
 
-test("the feature dropdown shows Pitch Line to Points with its controls", () => {
+test("the feature dropdown lists every feature and starts on Pitch Line to Points", () => {
   const app = setup();
   const [, combo] = app.state().rows;
-  assert.deepEqual([...combo.columns[0].choices], ["Pitch Line to Points"]);
+  assert.deepEqual([...combo.columns[0].choices], ["Pitch Line to Points", "Find Lyrics"]);
   assert.equal(app.widget("Interval").getValue(), 50);
   assert.equal(app.widget("Convert").getEnabled(), false);
 });
