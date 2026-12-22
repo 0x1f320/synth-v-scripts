@@ -1,3 +1,9 @@
+## [1.1.0-dev.9](https://github.com/0x1f320/synth-v-scripts/compare/v1.1.0-dev.8...v1.1.0-dev.9) (2026-12-22)
+
+### Features
+
+* **note-management:** add Find Lyrics ([#19](https://github.com/0x1f320/synth-v-scripts/issues/19)) ([5849c9d](https://github.com/0x1f320/synth-v-scripts/commit/5849c9dd6e287d6b438c3177c9f1cd7d4e0c9f2e))
+
 ## [1.1.0-dev.8](https://github.com/0x1f320/synth-v-scripts/compare/v1.1.0-dev.7...v1.1.0-dev.8) (2026-11-28)
 
 ### Features
