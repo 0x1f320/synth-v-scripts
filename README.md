@@ -38,6 +38,10 @@ A side panel for applying a delta to parameter curves over the selected notes.
 A side panel that groups note editing tools behind a single **Feature** dropdown. Selecting a feature swaps the controls below the dropdown for that feature's own controls, and each feature keeps its values when you switch away and back.
 
 - **Pitch Line to Points** — converts the manual pitch lines (pitch control curves) under the selected notes into pitch points, one every **Interval** ms (10–500 ms, default 50 ms) of real time, so tempo changes are respected. Only the part of a line inside the selected notes' time ranges is converted; the parts outside stay as pitch lines. Existing pitch points are left untouched. Requires Studio 2 Pro 2.1.2 or later.
+- **Find Lyrics** — selects notes by their lyrics in the group open in the piano roll. Type the text and press **Find** to go to the first match, use **Previous** / **Next** to step through them (starting from the selection, or the playhead when nothing is selected, and wrapping around), or press **Select All** to select every match at once. **Previous**, **Next**, and **Select All** are enabled only when there are matches. Going to a match that is out of view scrolls the piano roll to it.
+  - The text can span several notes: `hello` finds `hel` + `lo`. Case and spaces are ignored, and `-` / `+` continuation notes are skipped over and selected along with the match.
+  - **Match whole notes only** — keeps only matches that start and end at note boundaries, so `la` no longer finds `lala`. Off by default.
+  - **Include notes outside the group range** — also searches notes hidden because the group was shortened on the track. Off by default; notes crossing the edge of the range are always searched.
 
 ### Hello World — `hello-world.js`
 
