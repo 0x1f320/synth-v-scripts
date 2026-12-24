@@ -3,6 +3,7 @@ import {
   fileExists,
   localTimestamp,
   readTextFile,
+  removeFile,
   scriptSiblingPath,
   writeTextFile,
 } from "@/common/script-files";
@@ -85,6 +86,17 @@ export class NoteLibrary {
     }
     known.push(item);
     return true;
+  }
+
+  /** Returns false when the list could not be written or the data could not be deleted. */
+  remove(id: string): boolean {
+    // Another open Studio instance may have added exports since this one read the index.
+    if (!writeIndex(readIndex().filter((item) => item.id !== id))) {
+      return false;
+    }
+    this.saved = this.list().filter((item) => item.id !== id);
+    const path = exportPath(id);
+    return path !== undefined && (!fileExists(path) || removeFile(path));
   }
 
   load(id: string): NoteExport | undefined {

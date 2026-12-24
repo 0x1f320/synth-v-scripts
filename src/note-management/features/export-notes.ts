@@ -48,6 +48,7 @@ export class ExportNotes implements NoteFeature {
   /** Index in the dropdown, where 0 is the placeholder. */
   private readonly selected = SV.create("WidgetValue");
   private readonly importButton = SV.create("WidgetValue");
+  private readonly deleteButton = SV.create("WidgetValue");
 
   constructor(private readonly title: string) {
     this.selected.setValue(0);
@@ -57,6 +58,7 @@ export class ExportNotes implements NoteFeature {
     this.selected.setValueChangeCallback(() => this.updateButtons());
     this.exportButton.setValueChangeCallback(() => this.exportSelection());
     this.importButton.setValueChangeCallback(() => this.importSelected());
+    this.deleteButton.setValueChangeCallback(() => this.deleteSelected());
   }
 
   rows(): SVPanelRow[] {
@@ -69,7 +71,7 @@ export class ExportNotes implements NoteFeature {
       row([
         comboBox([NO_SELECTION, ...this.library.list().map((item) => item.name)], this.selected),
       ]),
-      row([button("Import", this.importButton, 1)]),
+      row([button("Import", this.importButton, 0.5), button("Delete", this.deleteButton, 0.5)]),
     ];
   }
 
@@ -77,7 +79,9 @@ export class ExportNotes implements NoteFeature {
     this.exportButton.setEnabled(
       hasFileAccess() && hasSelectedNotes() && this.checkedFields().length > 0,
     );
-    this.importButton.setEnabled(this.selectedItem() !== undefined);
+    const hasSelectedItem = this.selectedItem() !== undefined;
+    this.importButton.setEnabled(hasSelectedItem);
+    this.deleteButton.setEnabled(hasSelectedItem);
   }
 
   private checkedFields(): NoteField[] {
@@ -133,6 +137,30 @@ export class ExportNotes implements NoteFeature {
         }
       },
     );
+  }
+
+  private deleteSelected(): void {
+    const item = this.selectedItem();
+    if (item === undefined) {
+      return;
+    }
+    SV.setTimeout(DIALOG_DELAY_MS, () => {
+      SV.showOkCancelBoxAsync(
+        "Delete Note Data",
+        `Delete "${item.name}"? This cannot be undone.`,
+        (ok) => {
+          if (ok !== true) {
+            return;
+          }
+          const removed = this.library.remove(item.id);
+          this.selected.setValue(0);
+          SV.refreshSidePanel();
+          if (!removed) {
+            showMessage(this.title, `Could not delete "${item.name}" from the scripts folder.`);
+          }
+        },
+      );
+    });
   }
 
   private importSelected(): void {

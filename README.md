@@ -49,6 +49,7 @@ A side panel that groups note editing tools behind a single **Feature** dropdown
   - Phoneme timing and strength include the values the editor computed for phonemes you have not edited: the position and activity of consonants. Every phoneme boundary keeps its exact position. Scripts cannot ask the editor for automatic boundaries, so they are read from the editor's render cache: the project has to be saved once, rendered, and the cache has to be enabled and in its default location. A message tells you when some could not be found, or have several versions that cannot be told apart, and why; those follow the target voice instead.
   - **Export** asks for a name; leave it empty to use `Notes - YYYY-MM-DD HH:mm:ss`. The export appears in the dropdown right away.
   - To import, open the target track, place the playhead, choose the export in the dropdown, and press **Import**. The first note lands on the playhead. Existing notes stay, and an imported pitch graph replaces the manual pitch under it.
+  - **Delete** removes the export chosen in the dropdown, after asking for confirmation. This cannot be undone. Notes already imported stay.
   - Without **Note Position / Length** there are no notes to create, so the data is applied in order to the existing notes from the playhead on.
   - Exports are stored in the scripts folder as `.note-management.<UUID>.json`, listed in `.note-management.index.json`. Each file also records the source track (by the UUID of its main group), group, project, and the voicebank named in the last saved project.
 

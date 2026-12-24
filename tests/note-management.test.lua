@@ -141,6 +141,7 @@ SV = {
  refreshSidePanel=function() end,
  setTimeout=function(_, _, callback) callback() end,
  showCustomDialogAsync=function(_, form, callback) dialog = callback end,
+ showOkCancelBoxAsync=function(_, _, _, callback) callback(true) end,
  showMessageBoxAsync=function(_, _, text) message = text end,
 }
 dofile("dist/note-management.lua")
@@ -221,3 +222,16 @@ dofile("dist/note-management.lua")
 widget("type", "ComboBox").value.input(2)
 equal(#widget("type", "ComboBox", 2).choices, 2)
 print("PASS: compiled Lua lists saved exports after a restart")
+
+local removed
+os.remove = function(path) removed = path; files[path] = nil; return true end
+message = nil
+widget("type", "ComboBox", 2).value.input(1)
+click("Delete")
+assert(removed:match("/%.note%-management%.[%x%-]+%.json$"), removed)
+equal(message, nil)
+equal(#widget("type", "ComboBox", 2).choices, 1)
+dofile("dist/note-management.lua")
+widget("type", "ComboBox").value.input(2)
+equal(#widget("type", "ComboBox", 2).choices, 1)
+print("PASS: compiled Lua deletes saved exports")

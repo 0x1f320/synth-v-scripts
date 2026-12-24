@@ -126,11 +126,12 @@ function createTrack(id, { notes = [], controls = [], pitchDelta = [], offset = 
 }
 
 /** One millisecond is one blick. */
-function setup(track, { files = new Map(), random = Math.random, computedPitch = () => 60, computedPhonemes = () => [], computedRap = () => ({}) } = {}) {
+function setup(track, { files = new Map(), random = Math.random, computedPitch = () => 60, computedPhonemes = () => [], computedRap = () => ({}), canRemove = true, readOnly = () => false } = {}) {
   let current = track;
   let selection = [];
   let playhead = 0;
   let dialog;
+  let confirmation;
   let undoRecords = 0;
   let shown;
   const messages = [];
@@ -140,9 +141,10 @@ function setup(track, { files = new Map(), random = Math.random, computedPitch =
   const context = {
     JSON: undefined,
     Math: hostMath,
-    os: { getenv: (name) => (name === "HOME" ? "/home" : undefined), date: () => "2026-12-23 22:57:00" },
+    os: { getenv: (name) => (name === "HOME" ? "/home" : undefined), date: () => "2026-12-23 22:57:00", remove: (path) => (canRemove && files.delete(path) ? true : undefined) },
     io: {
       open(path, mode) {
+        if (mode === "w" && readOnly(path)) return undefined;
         if (mode !== "w") {
           reads.push(path);
           if (!files.has(path)) return undefined;
@@ -205,6 +207,7 @@ function setup(track, { files = new Map(), random = Math.random, computedPitch =
       getPlayback: () => ({ getPlayhead: () => playhead / 1000 }),
       setTimeout: (_delay, callback) => callback(),
       showCustomDialogAsync: (form, callback) => { dialog = { form, callback }; },
+      showOkCancelBoxAsync: (_title, message, callback) => { confirmation = { message, callback }; },
       showMessageBoxAsync: (_title, message) => messages.push(message),
       refreshSidePanel: () => { render(); },
     },
@@ -230,6 +233,7 @@ function setup(track, { files = new Map(), random = Math.random, computedPitch =
     enabled: (text) => widget(text).getEnabled(),
     click: (text) => { assert.ok(widget(text).getEnabled(), `${text} is disabled`); widget(text).input(true); },
     answer: (name, status = "Ok") => dialog.callback({ status, answers: { name } }),
+    delete: (ok = true) => { app.click("Delete"); confirmation.callback(ok); return confirmation.message; },
     export: (name) => { app.click("Export"); app.answer(name); },
     choices: () => [...dropdown().choices],
     choose: (index) => dropdown().value.input(index),
@@ -267,10 +271,13 @@ test("buttons follow the note selection, the checked data, and the chosen file",
   app.export("Verse");
   assert.deepEqual(app.choices(), ["<Select Note Data>", "Verse"]);
   assert.equal(app.enabled("Import"), false);
+  assert.equal(app.enabled("Delete"), false);
   app.choose(1);
   assert.equal(app.enabled("Import"), true);
+  assert.equal(app.enabled("Delete"), true);
   app.choose(0);
   assert.equal(app.enabled("Import"), false);
+  assert.equal(app.enabled("Delete"), false);
 });
 
 test("an export is stored under a UUID with its name, track, and voicebank inside", () => {
@@ -335,6 +342,59 @@ test("exports made by another running instance are kept", () => {
     app.export(name);
   }
   assert.deepEqual(setup(melody(), { files }).choices(), ["<Select Note Data>", "One", "Two"]);
+});
+
+test("an export is deleted from the disk and the list after confirmation", () => {
+  const app = setup(melody());
+  app.select(0);
+  ["One", "Two", "Three"].forEach(app.export);
+  app.choose(2);
+  assert.match(app.delete(false), /Delete "Two"\?/);
+  assert.equal(app.saved().length, 3);
+  assert.equal(app.enabled("Delete"), true);
+
+  app.delete();
+  assert.deepEqual(app.saved().map((file) => file.name), ["One", "Three"]);
+  assert.deepEqual(app.choices(), ["<Select Note Data>", "One", "Three"]);
+  // "Three" moved to the deleted position, but it must not end up selected.
+  assert.equal(app.enabled("Import"), false);
+  assert.deepEqual(app.messages, []);
+  assert.deepEqual(setup(melody(), { files: app.files }).choices(), ["<Select Note Data>", "One", "Three"]);
+});
+
+test("deleting keeps exports made by another running instance", () => {
+  const files = new Map();
+  const one = setup(melody(), { files });
+  const two = setup(melody(), { files });
+  one.select(0);
+  one.export("One");
+  two.select(0);
+  two.export("Two");
+  one.choose(1);
+  one.delete();
+  assert.deepEqual(setup(melody(), { files }).choices(), ["<Select Note Data>", "Two"]);
+});
+
+test("an export that cannot be deleted is emptied, and a failure is reported", () => {
+  const emptied = setup(melody(), { canRemove: false });
+  emptied.select(0);
+  emptied.export("Verse");
+  emptied.choose(1);
+  emptied.delete();
+  assert.deepEqual([...emptied.files].filter(([path]) => path !== INDEX).map(([, text]) => text), [""]);
+  assert.deepEqual(emptied.choices(), ["<Select Note Data>"]);
+  assert.deepEqual(emptied.messages, []);
+
+  let locked = false;
+  const failing = setup(melody(), { readOnly: () => locked });
+  failing.select(0);
+  failing.export("Verse");
+  locked = true;
+  failing.choose(1);
+  failing.delete();
+  assert.equal(failing.saved().length, 1);
+  assert.deepEqual(failing.choices(), ["<Select Note Data>", "Verse"]);
+  assert.match(failing.messages[0], /Could not delete "Verse"/);
 });
 
 test("notes are recreated at the playhead in another track", () => {

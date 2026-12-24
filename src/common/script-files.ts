@@ -19,6 +19,7 @@ declare const os:
   | {
       getenv: (this: void, name: string) => string | undefined;
       date: (this: void, format: string) => string;
+      remove?: (this: void, path: string) => boolean | undefined;
     }
   | undefined;
 
@@ -148,6 +149,18 @@ export function writeTextFile(path: string, text: string, mode: "w" | "a" = "w")
   } catch (_error) {
     return false;
   }
+}
+
+/** Deletes a file, or empties it if it cannot be deleted. Returns false if neither worked. */
+export function removeFile(path: string): boolean {
+  try {
+    if (typeof os !== "undefined" && os.remove?.(path) === true) {
+      return true;
+    }
+  } catch (_error) {
+    // Fall through to emptying the file.
+  }
+  return writeTextFile(path, "");
 }
 
 /** Local time as `YYYY-MM-DD HH:mm:ss`. */

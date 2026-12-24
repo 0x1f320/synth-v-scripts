@@ -304,6 +304,12 @@ interface SVHost {
 
   showMessageBox(title: string, message: string): void;
   showMessageBoxAsync(title: string, message: string, callback: (this: void) => void): void;
+  /** The callback gets true if "OK" was pressed. */
+  showOkCancelBoxAsync(
+    title: string,
+    message: string,
+    callback: (this: void, ok: boolean) => void,
+  ): void;
   showCustomDialog(form: SVCustomDialogForm): SVDialogResult | undefined;
   showCustomDialogAsync(
     form: SVCustomDialogForm,
