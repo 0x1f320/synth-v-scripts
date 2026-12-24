@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { build } from "esbuild";
 
-const script = readFileSync(new URL("../dist/note-management.js", import.meta.url), "utf8");
+const bundle = await build({
+  entryPoints: ["src/note-management.ts"],
+  bundle: true,
+  format: "iife",
+  write: false,
+});
+const script = bundle.outputFiles[0].text;
 
 // 120 BPM: one quarter (705600000 blicks) is 0.5 s.
 const QUARTER = 705600000;
@@ -43,14 +49,15 @@ function setup({ notes = [], controls = [], timeOffset = 0 } = {}) {
   const list = [];
   const group = {
     getNumPitchControls: () => list.length,
-    getPitchControl: (index) => list[index],
+    // The script is built for Lua, where the host counts from 1.
+    getPitchControl: (index) => list[index - 1],
     addPitchControl: (control) => {
-      control.getIndexInParent = () => list.indexOf(control);
+      control.getIndexInParent = () => list.indexOf(control) + 1;
       list.push(control);
       list.sort((a, b) => a.getPosition() - b.getPosition());
-      return list.indexOf(control);
+      return list.indexOf(control) + 1;
     },
-    removePitchControl: (index) => { list.splice(index, 1); },
+    removePitchControl: (index) => { list.splice(index - 1, 1); },
   };
   for (const control of controls) group.addPitchControl(control);
   const selected = notes.map(([onset, end]) => ({ getOnset: () => onset, getEnd: () => end }));
@@ -134,7 +141,7 @@ function assertSamples(actual, expected) {
 test("the feature dropdown lists every feature and starts on Pitch Line to Points", () => {
   const app = setup();
   const [, combo] = app.state().rows;
-  assert.deepEqual([...combo.columns[0].choices], ["Pitch Line to Points", "Find Lyrics"]);
+  assert.deepEqual([...combo.columns[0].choices], ["Pitch Line to Points", "Find Lyrics", "Export Notes"]);
   assert.equal(app.widget("Interval").getValue(), 50);
   assert.equal(app.widget("Convert").getEnabled(), false);
 });

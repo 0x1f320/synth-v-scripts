@@ -1,4 +1,5 @@
-import { parseJsonValue, trimAsciiWhitespace } from "./parameter-control-targets";
+import { parseJsonValue } from "./json";
+import { trimAsciiWhitespace } from "./text";
 
 export interface SavedVoiceReference {
   trackGroupId: string;
@@ -19,9 +20,16 @@ function databaseName(reference: { [key: string]: unknown }): string {
 }
 
 export function savedVoiceReferences(text: string): SavedVoiceReference[] {
+  return projectVoiceReferences(parseSavedProject(text));
+}
+
+export function parseSavedProject(text: string): { [key: string]: unknown } {
   // Native SVP files can end in a NUL byte.
   const end = text.indexOf("\0");
-  const project = record(parseJsonValue(end >= 0 ? text.substring(0, end) : text));
+  return record(parseJsonValue(end >= 0 ? text.substring(0, end) : text));
+}
+
+export function projectVoiceReferences(project: { [key: string]: unknown }): SavedVoiceReference[] {
   const result: SavedVoiceReference[] = [];
   if (!Array.isArray(project.tracks)) {
     return result;

@@ -1,5 +1,11 @@
 import { getClientInfoFactory } from "@/common/client-info";
 import {
+  dialogResultAnswers,
+  dialogResultStatus,
+  isRecord,
+  normalizeDialogStatus,
+} from "@/common/dialog";
+import {
   type AutomationInterval,
   buildParameterControlRows,
   buildTargetChoices,
@@ -13,7 +19,6 @@ import {
   extractPresetTargetChoices,
   isDefinePresetChoice,
   isPresetChoice,
-  normalizeDialogStatus,
   type ParameterControlSettings,
   type ParameterPreset,
   type ParameterPresetEntry,
@@ -36,7 +41,6 @@ import {
   type TargetChoice,
   type TargetStoredValues,
   targetValueKey,
-  trimAsciiWhitespace,
 } from "@/common/parameter-control-targets";
 
 import {
@@ -45,6 +49,13 @@ import {
   savedVoicebankName,
   savedVoiceReferences,
 } from "@/common/parameter-control-voicebank";
+import {
+  hasFileAccess,
+  readTextFile,
+  scriptSiblingPath,
+  writeTextFile,
+} from "@/common/script-files";
+import { trimAsciiWhitespace } from "@/common/text";
 
 interface ParameterChoice {
   label: string;
@@ -74,12 +85,6 @@ interface WeightedAutomationPoint {
   multiplier: number;
 }
 
-interface LuaFile {
-  read(this: LuaFile, mode: string): string;
-  write(this: LuaFile, text: string): void;
-  close(this: LuaFile): void;
-}
-
 interface PresetFileStore {
   available: boolean;
   path?: string;
@@ -90,22 +95,6 @@ interface PresetFileStore {
 interface ControlWriteRecords {
   [typeName: string]: Array<{ start: Blick; end: Blick }>;
 }
-
-declare const io:
-  | {
-      open: (this: void, path: string, mode: string) => LuaFile | undefined;
-    }
-  | undefined;
-declare const debug:
-  | {
-      getinfo: (this: void, level: number, what?: string) => { source?: string };
-    }
-  | undefined;
-declare const os:
-  | {
-      getenv: (this: void, name: string) => string | undefined;
-    }
-  | undefined;
 
 const SCRIPT_TITLE = "Parameter Control";
 const PRESET_STORE_FILE_PREFIX = ".parameter-control.";
@@ -1885,7 +1874,7 @@ class ParameterControlPanel {
 
 function createPresetFileStore(scopeKey: string): PresetFileStore {
   const path = presetStorePath(scopeKey);
-  if (scopeKey === UNKNOWN_VOICEBANK_SCOPE_KEY || !path || typeof io === "undefined") {
+  if (scopeKey === UNKNOWN_VOICEBANK_SCOPE_KEY || !path || !hasFileAccess()) {
     return {
       available: false,
       load: () => ({ version: 1, presets: [] }),
@@ -1897,7 +1886,8 @@ function createPresetFileStore(scopeKey: string): PresetFileStore {
     available: true,
     path,
     load: () => readPresetFile(path),
-    save: (presets, settings) => writePresetFile(path, presets, settings),
+    save: (presets, settings) =>
+      writeTextFile(path, serializeParameterControlStore(presets, settings)),
   };
 }
 
@@ -1954,41 +1944,11 @@ function stableTextHash(value: string): string {
 }
 
 function debugLog(message: string): void {
-  try {
-    if (typeof io === "undefined") {
-      return;
-    }
-    const path = scriptSiblingPath(DEBUG_LOG_FILE_NAME);
-    if (!path) {
-      return;
-    }
-    const file = io.open(path, "a");
-    if (!file) {
-      return;
-    }
-    file.write(`${message}\n`);
-    file.close();
-  } catch (_error) {
-    // Keep diagnostics best-effort; logging must never break the script.
+  // Keep diagnostics best-effort; logging must never break the script.
+  const path = scriptSiblingPath(DEBUG_LOG_FILE_NAME);
+  if (path) {
+    writeTextFile(path, `${message}\n`, "a");
   }
-}
-
-function dialogResultStatus(result: SVDialogResult | undefined): unknown {
-  if (isRecord(result)) {
-    return result.status;
-  }
-  return result;
-}
-
-function dialogResultAnswers(result: SVDialogResult | undefined): { [name: string]: unknown } {
-  const maybeResult = result as unknown;
-  if (isRecord(maybeResult) && isRecord(maybeResult.answers)) {
-    return maybeResult.answers;
-  }
-  if (isRecord(maybeResult)) {
-    return maybeResult;
-  }
-  return {};
 }
 
 function describeDialogResult(
@@ -2014,129 +1974,12 @@ function recordKeySummary(value: unknown): string {
   return keys.length > 0 ? keys.join(",") : "empty";
 }
 
-function isRecord(value: unknown): value is { [name: string]: unknown } {
-  return !!value && typeof value === "object";
-}
-
-function scriptSiblingPath(fileName: string): string | undefined {
-  const scriptPath = currentScriptPath();
-  if (scriptPath) {
-    const separatorIndex = lastPathSeparatorIndex(scriptPath);
-    if (separatorIndex >= 0) {
-      return `${scriptPath.substring(0, separatorIndex + 1)}${fileName}`;
-    }
-  }
-  return defaultScriptSiblingPath(fileName);
-}
-
-function lastPathSeparatorIndex(path: string): number {
-  for (let index = path.length - 1; index >= 0; index -= 1) {
-    const char = path.charAt(index);
-    if (char === "/" || char === "\\") {
-      return index;
-    }
-  }
-  return -1;
-}
-
-function currentScriptPath(): string | undefined {
-  if (typeof debug === "undefined") {
-    return undefined;
-  }
-
-  for (let level = 1; level <= 12; level += 1) {
-    try {
-      const info = debug.getinfo(level, "S");
-      if (info && typeof info.source === "string") {
-        const source = info.source.charAt(0) === "@" ? info.source.substring(1) : info.source;
-        if (isAbsolutePath(source)) {
-          return source;
-        }
-      }
-    } catch (_error) {
-      return undefined;
-    }
-  }
-  return undefined;
-}
-
-function isAbsolutePath(path: string): boolean {
-  if (path.charAt(0) === "/") {
-    return true;
-  }
-  if (path.length >= 3 && path.charAt(1) === ":" && path.charAt(2) === "\\") {
-    return true;
-  }
-  return false;
-}
-
-function defaultScriptSiblingPath(fileName: string): string | undefined {
-  const home = envValue("HOME");
-  if (home) {
-    return `${home}/Library/Application Support/Dreamtonics/Synthesizer V Studio 2/scripts/${fileName}`;
-  }
-
-  const userProfile = envValue("USERPROFILE");
-  if (userProfile) {
-    return `${userProfile}\\AppData\\Roaming\\Dreamtonics\\Synthesizer V Studio 2\\scripts\\${fileName}`;
-  }
-  return undefined;
-}
-
-function envValue(name: string): string | undefined {
-  try {
-    if (typeof os === "undefined") {
-      return undefined;
-    }
-    const value = os.getenv(name);
-    return value || undefined;
-  } catch (_error) {
-    return undefined;
-  }
-}
-
-function readTextFile(path: string): string | undefined {
-  if (!path || typeof io === "undefined") {
-    return undefined;
-  }
-  const file = io.open(path, "r");
-  if (!file) {
-    return undefined;
-  }
-  try {
-    return String(file.read("*a") || "");
-  } finally {
-    file.close();
-  }
-}
-
 function readPresetFile(path: string): ParameterPresetStore {
   try {
     const text = readTextFile(path);
     return text ? parseParameterControlStore(text) : { version: 1, presets: [] };
   } catch (_error) {
     return { version: 1, presets: [] };
-  }
-}
-
-function writePresetFile(
-  path: string,
-  presets: ParameterPreset[],
-  settings: ParameterControlSettings,
-): boolean {
-  try {
-    if (typeof io === "undefined") {
-      return false;
-    }
-    const file = io.open(path, "w");
-    if (!file) {
-      return false;
-    }
-    file.write(serializeParameterControlStore(presets, settings));
-    file.close();
-    return true;
-  } catch (_error) {
-    return false;
   }
 }
 

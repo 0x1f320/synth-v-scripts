@@ -4,6 +4,7 @@ import { label } from "@/ui/label";
 import { row } from "@/ui/row";
 import { textBox } from "@/ui/text-box";
 import type { NoteFeature } from "../feature";
+import { noteAt, noteIndex, playheadPosition } from "../host";
 import { findLyricMatches, type LyricMatch } from "../lyric-search";
 
 /** Selects the notes in the open group whose lyrics contain the typed text. */
@@ -121,7 +122,7 @@ export class FindLyrics implements NoteFeature {
     const isBefore = (match: LyricMatch) =>
       selected.length > 0
         ? match.first < selected[0]
-        : group.getNote(match.first).getOnset() < playhead;
+        : noteAt(group, match.first).getOnset() < playhead;
     const before = matches.filter(isBefore).length;
     if (direction === -1) {
       return before - 1;
@@ -142,7 +143,7 @@ export class FindLyrics implements NoteFeature {
     const selection = editor.getSelection();
     selection.clearAll();
     this.noteIndexes(matches).forEach((index) => {
-      selection.selectNote(group.getNote(index));
+      selection.selectNote(noteAt(group, index));
     });
   }
 
@@ -152,9 +153,9 @@ export class FindLyrics implements NoteFeature {
     const reference = editor.getCurrentGroup();
     const group = reference.getTarget();
     const navigation = editor.getNavigation();
-    const first = group.getNote(match.first);
+    const first = noteAt(group, match.first);
     const start = first.getOnset() + reference.getTimeOffset();
-    const end = group.getNote(match.last).getEnd() + reference.getTimeOffset();
+    const end = noteAt(group, match.last).getEnd() + reference.getTimeOffset();
 
     const [left, right] = navigation.getTimeViewRange();
     if (start < left || end > right) {
@@ -179,9 +180,9 @@ export class FindLyrics implements NoteFeature {
     const { start, end } = this.searchRange(reference);
     const lyrics: string[] = [];
     for (let i = start; i < end; i++) {
-      lyrics.push(group.getNote(i).getLyrics());
+      lyrics.push(noteAt(group, i).getLyrics());
     }
-    return findLyricMatches(lyrics, query, Boolean(this.wholeNotes.getValue())).map((match) => ({
+    return findLyricMatches(lyrics, query, this.wholeNotes.getValue() === true).map((match) => ({
       first: match.first + start,
       last: match.last + start,
     }));
@@ -203,10 +204,10 @@ export class FindLyrics implements NoteFeature {
     const rangeStart = reference.getOnset() - offset;
     const rangeEnd = reference.getEnd() - offset;
     // Notes crossing an edge are still partly visible, so they stay in.
-    while (start < end && group.getNote(start).getEnd() <= rangeStart) {
+    while (start < end && noteAt(group, start).getEnd() <= rangeStart) {
       start++;
     }
-    while (end > start && group.getNote(end - 1).getOnset() >= rangeEnd) {
+    while (end > start && noteAt(group, end - 1).getOnset() >= rangeEnd) {
       end--;
     }
     return { start, end };
@@ -220,7 +221,7 @@ export class FindLyrics implements NoteFeature {
     return SV.getMainEditor()
       .getSelection()
       .getSelectedNotes()
-      .map((note) => note.getIndexInParent())
+      .map((note) => noteIndex(note))
       .sort((a, b) => a - b);
   }
 
@@ -261,10 +262,6 @@ export class FindLyrics implements NoteFeature {
 
   /** Playhead position in the open group's time. */
   private playhead(): Blick {
-    const seconds = SV.getPlayback().getPlayhead();
-    return (
-      SV.getProject().getTimeAxis().getBlickFromSeconds(seconds) -
-      SV.getMainEditor().getCurrentGroup().getTimeOffset()
-    );
+    return playheadPosition() - SV.getMainEditor().getCurrentGroup().getTimeOffset();
   }
 }
