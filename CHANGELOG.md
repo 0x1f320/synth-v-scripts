@@ -1,3 +1,9 @@
+## [1.1.0-dev.10](https://github.com/0x1f320/synth-v-scripts/compare/v1.1.0-dev.9...v1.1.0-dev.10) (2026-12-24)
+
+### Features
+
+* **note-management:** add Export Notes ([#20](https://github.com/0x1f320/synth-v-scripts/issues/20)) ([74575c5](https://github.com/0x1f320/synth-v-scripts/commit/74575c521e7b0dda852067c97568bec2eedf5c86))
+
 ## [1.1.0-dev.9](https://github.com/0x1f320/synth-v-scripts/compare/v1.1.0-dev.8...v1.1.0-dev.9) (2026-12-22)
 
 ### Features
