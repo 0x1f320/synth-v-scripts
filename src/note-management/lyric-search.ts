@@ -1,14 +1,36 @@
+import { isDigit } from "@/common/text";
+
 /** First and last note index (inclusive) covered by a match. */
 export interface LyricMatch {
   first: number;
   last: number;
 }
 
-/** Lyrics that hold or continue the previous note's word instead of adding text: `-`, `+`, `+2`. */
-const CONTINUATION = /^(-|\+\d*)$/;
+const WHITESPACE = [" ", "\t", "\n", "\r", "\u00a0", "\u3000"];
 
+// This module is compiled to Lua, which has no regular expressions.
 function normalize(text: string): string {
-  return text.replace(/\s+/g, "").toLowerCase();
+  let result = text;
+  WHITESPACE.forEach((space) => {
+    result = result.split(space).join("");
+  });
+  return result.toLowerCase();
+}
+
+/** Lyrics that hold or continue the previous note's word instead of adding text: `-`, `+`, `+2`. */
+function isContinuation(text: string): boolean {
+  if (text === "-") {
+    return true;
+  }
+  if (text.charAt(0) !== "+") {
+    return false;
+  }
+  for (let i = 1; i < text.length; i++) {
+    if (!isDigit(text.charAt(i))) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -30,7 +52,7 @@ export function findLyricMatches(
   }
 
   const texts = lyrics.map(normalize);
-  if (CONTINUATION.test(needle)) {
+  if (isContinuation(needle)) {
     texts.forEach((text, index) => {
       if (text === needle) {
         matches.push({ first: index, last: index });
@@ -43,7 +65,7 @@ export function findLyricMatches(
   /** Note index of every character in `joined`. */
   const owners: number[] = [];
   texts.forEach((text, index) => {
-    if (CONTINUATION.test(text)) {
+    if (isContinuation(text)) {
       return;
     }
     joined += text;
@@ -63,7 +85,7 @@ export function findLyricMatches(
 
     const first = owners[start];
     let last = owners[end - 1];
-    while (last + 1 < texts.length && CONTINUATION.test(texts[last + 1])) {
+    while (last + 1 < texts.length && isContinuation(texts[last + 1])) {
       last++;
     }
     const previous = matches[matches.length - 1];

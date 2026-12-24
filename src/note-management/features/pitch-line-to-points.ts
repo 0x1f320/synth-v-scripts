@@ -3,6 +3,7 @@ import { label } from "@/ui/label";
 import { row } from "@/ui/row";
 import type { NoteFeature } from "../feature";
 import { hasSelectedNotes, showMessage } from "../host";
+import { absoluteSamples, addPoint, isCurve, pitchControls, replaceCurve } from "../pitch-controls";
 import {
   interpolatePitch,
   mergeRanges,
@@ -16,23 +17,9 @@ const DEFAULT_INTERVAL_MS = 50;
 
 interface CurvePlan {
   curve: PitchControlCurve;
-  anchorPitch: number;
   samples: PitchSample[];
   converted: TimeRange[];
   remainders: PitchSample[][];
-}
-
-function isCurve(control: PitchControlPoint | PitchControlCurve): control is PitchControlCurve {
-  return typeof control.getPoints === "function";
-}
-
-function absoluteSamples(curve: PitchControlCurve): PitchSample[] {
-  const position = curve.getPosition();
-  const pitch = curve.getPitch();
-  return curve
-    .getPoints()
-    .map(([time, value]): PitchSample => [position + time, pitch + value])
-    .sort((a, b) => a[0] - b[0]);
 }
 
 /** Converts manual pitch lines under the selected notes into pitch points every N ms. */
@@ -93,26 +80,10 @@ export class PitchLineToPoints implements NoteFeature {
 
     SV.getProject().newUndoRecord();
     plans.forEach((plan) => {
-      group.removePitchControl(plan.curve.getIndexInParent());
-      plan.remainders.forEach((segment) => {
-        const curve = SV.create("PitchControlCurve");
-        const position = segment[0][0];
-        curve.setPosition(position);
-        curve.setPitch(plan.anchorPitch);
-        curve.setPoints(
-          segment.map(([time, pitch]): [Blick, number] => [
-            time - position,
-            pitch - plan.anchorPitch,
-          ]),
-        );
-        group.addPitchControl(curve);
-      });
+      replaceCurve(group, plan.curve, plan.remainders);
       plan.converted.forEach((range) => {
         sampleTimes(range, intervalSeconds, toSeconds, toBlick).forEach((time) => {
-          const point = SV.create("PitchControlPoint");
-          point.setPosition(time);
-          point.setPitch(interpolatePitch(plan.samples, time));
-          group.addPitchControl(point);
+          addPoint(group, [time, interpolatePitch(plan.samples, time)]);
         });
       });
     });
@@ -120,23 +91,21 @@ export class PitchLineToPoints implements NoteFeature {
 
   private planCurves(group: NoteGroup, ranges: TimeRange[]): CurvePlan[] {
     const plans: CurvePlan[] = [];
-    for (let i = 0; i < group.getNumPitchControls(); i++) {
-      const control = group.getPitchControl(i);
+    pitchControls(group).forEach((control) => {
       if (!isCurve(control)) {
-        continue;
+        return;
       }
       const samples = absoluteSamples(control);
       const split = splitCurve(samples, ranges);
       if (split.converted.length > 0) {
         plans.push({
           curve: control,
-          anchorPitch: control.getPitch(),
           samples,
           converted: split.converted,
           remainders: split.remainders,
         });
       }
-    }
+    });
     return plans;
   }
 }

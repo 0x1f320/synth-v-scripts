@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "types": ["lua-types/5.4"],
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "tstl": {
+    "luaTarget": "5.4",
+    "luaBundle": "note-management.lua",
+    "luaBundleEntry": "src/note-management.ts",
+    "sourceMapTraceback": true
+  },
+  "include": ["src/note-management.ts", "src/types/**/*.d.ts"]
+}

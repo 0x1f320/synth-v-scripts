@@ -46,6 +46,8 @@ jobs:
 
       - run: lua5.4 tests/parameter-control.test.lua
 
+      - run: lua5.4 tests/note-management.test.lua
+
       - if: github.event_name == 'push'
         name: Configure release credentials
         run: |
@@ -110,6 +112,9 @@ jobs:
 
       - if: steps.skip_check.outputs.should_run == 'true'
         run: lua5.4 tests/parameter-control.test.lua
+
+      - if: steps.skip_check.outputs.should_run == 'true'
+        run: lua5.4 tests/note-management.test.lua
 
       - if: steps.skip_check.outputs.should_run == 'true'
         name: Configure release credentials

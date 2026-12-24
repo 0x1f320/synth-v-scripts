@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { build } from "esbuild";
 
-const script = readFileSync(new URL("../dist/note-management.js", import.meta.url), "utf8");
+const bundle = await build({
+  entryPoints: ["src/note-management.ts"],
+  bundle: true,
+  format: "iife",
+  write: false,
+});
+const script = bundle.outputFiles[0].text;
 
 /** One note per lyric, each 100 blicks long; 1 second is 1 blick. */
 function setup(lyrics, { selected = [], playhead = 0, timeOffset = 0, view = [0, 1e6], pitch = 60, range } = {}) {
@@ -12,12 +18,13 @@ function setup(lyrics, { selected = [], playhead = 0, timeOffset = 0, view = [0,
     getOnset: () => index * 100,
     getEnd: () => (index + 1) * 100,
     getPitch: () => pitch,
-    getIndexInParent: () => index,
+    // The script is built for Lua, where the host counts from 1.
+    getIndexInParent: () => index + 1,
   }));
   let selection = selected.map((index) => notes[index]);
   const scrolls = [];
   let refreshes = 0;
-  const group = { getNumNotes: () => notes.length, getNote: (index) => notes[index] };
+  const group = { getNumNotes: () => notes.length, getNote: (index) => notes[index - 1] };
 
   const context = {
     SV: {
@@ -90,7 +97,7 @@ function setup(lyrics, { selected = [], playhead = 0, timeOffset = 0, view = [0,
       widget(text).input(true);
     },
     enabled: () => ["Previous", "Next", "Select All", "Find"].filter((text) => widget(text).getEnabled()),
-    selected: () => selection.map((note) => note.getIndexInParent()),
+    selected: () => selection.map((note) => note.getIndexInParent() - 1),
     status: () => shownStatus,
     scrolls,
     get refreshes() { return refreshes; },

@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { build } from "esbuild";
 import { transform } from "@swc/core";
 
-const luaOnlyEntryPoints = new Set(["parameter-control.ts"]);
+const luaOnlyEntryPoints = new Set(["note-management.ts", "parameter-control.ts"]);
 
 const entryPoints = (await readdir("src"))
   .filter((f) => f.endsWith(".ts") && !luaOnlyEntryPoints.has(f))

@@ -28,3 +28,17 @@ export function showMessage(title: string, message: string): void {
     SV.showMessageBox(title, message);
   }
 }
+
+/** The Lua host counts notes and pitch controls from 1; features count from 0 like their arrays. */
+export function noteAt(group: NoteGroup, index: number): Note {
+  return group.getNote(index + 1);
+}
+
+export function noteIndex(note: Note): number {
+  return note.getIndexInParent() - 1;
+}
+
+/** Playhead position in the project's time. */
+export function playheadPosition(): Blick {
+  return SV.getProject().getTimeAxis().getBlickFromSeconds(SV.getPlayback().getPlayhead());
+}

@@ -12,11 +12,11 @@
   "packageManager": "pnpm@10.15.0",
   "scripts": {
     "test": "pnpm build:js && node --test tests/*.test.mjs",
-    "test:lua": "pnpm build:lua && lua tests/parameter-control.test.lua",
+    "test:lua": "pnpm build:lua && lua tests/parameter-control.test.lua && lua tests/note-management.test.lua",
     "typecheck": "tsc --noEmit",
     "build": "pnpm build:js && pnpm build:lua",
     "build:js": "tsc --noEmit && node build.mjs",
-    "build:lua": "tstl -p tsconfig.lua.json",
+    "build:lua": "tstl -p tsconfig.lua.json && tstl -p tsconfig.note-management.lua.json",
     "lint": "biome lint .",
     "check": "biome check .",
     "format": "biome format --write ."

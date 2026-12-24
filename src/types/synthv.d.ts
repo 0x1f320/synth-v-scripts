@@ -271,6 +271,17 @@ interface SVSidePanelState {
   rows: SVPanelRow[];
 }
 
+interface ComputedNoteAttributes {
+  /** Position and activity are only given for phonemes that have them, such as consonants. */
+  phonemes: Array<{
+    symbol: string;
+    language: string;
+    activity?: number | null;
+    position?: number | null;
+  }>;
+  [key: string]: any;
+}
+
 interface SVHost {
   readonly QUARTER: number;
 
@@ -293,6 +304,12 @@ interface SVHost {
 
   showMessageBox(title: string, message: string): void;
   showMessageBoxAsync(title: string, message: string, callback: (this: void) => void): void;
+  /** The callback gets true if "OK" was pressed. */
+  showOkCancelBoxAsync(
+    title: string,
+    message: string,
+    callback: (this: void, ok: boolean) => void,
+  ): void;
   showCustomDialog(form: SVCustomDialogForm): SVDialogResult | undefined;
   showCustomDialogAsync(
     form: SVCustomDialogForm,
@@ -307,6 +324,23 @@ interface SVHost {
   quarter2Blick(q: number): Blick;
   blick2Seconds(b: Blick, bpm: number): number;
   seconds2Blick(s: number, bpm: number): Blick;
+  /**
+   * Attributes in effect for every note of the group, in order (since 2.1.1). The array is empty
+   * while they are still being computed.
+   */
+  getComputedAttributesForGroup(group: NoteGroupReference): ComputedNoteAttributes[];
+
+  /**
+   * Pitch line as sung, in semitones (since 2.1.1). `blickStart` is in project time. Frames without
+   * a pitch are 0 or null, and the array is empty while the pitch is still being computed.
+   */
+  getComputedPitchForGroup(
+    group: NoteGroupReference,
+    blickStart: Blick,
+    blickInterval: Blick,
+    numFrames: number,
+  ): Array<number | null>;
+
   freq2Pitch(frequency: number): number;
   pitch2Freq(pitch: number): number;
 

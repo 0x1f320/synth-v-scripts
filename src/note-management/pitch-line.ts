@@ -45,6 +45,19 @@ export function interpolatePitch(samples: PitchSample[], time: Blick): number {
   return samples[samples.length - 1][1];
 }
 
+/** The part of the samples inside the range, with interpolated samples at both ends. */
+export function cutSamples(samples: PitchSample[], range: TimeRange): PitchSample[] {
+  const { start, end } = range;
+  const cut: PitchSample[] = [[start, interpolatePitch(samples, start)]];
+  samples.forEach(([time, pitch]) => {
+    if (time > start && time < end) {
+      cut.push([time, pitch]);
+    }
+  });
+  cut.push([end, interpolatePitch(samples, end)]);
+  return cut;
+}
+
 /** Splits a curve (time-sorted samples) into the parts inside and outside merged ranges. */
 export function splitCurve(samples: PitchSample[], ranges: TimeRange[]): CurveSplit {
   if (samples.length < 2) {
@@ -63,17 +76,9 @@ export function splitCurve(samples: PitchSample[], ranges: TimeRange[]): CurveSp
 
   const remainders: PitchSample[][] = [];
   const keep = (start: Blick, end: Blick) => {
-    if (end <= start) {
-      return;
+    if (end > start) {
+      remainders.push(cutSamples(samples, { start, end }));
     }
-    const segment: PitchSample[] = [[start, interpolatePitch(samples, start)]];
-    samples.forEach(([time, pitch]) => {
-      if (time > start && time < end) {
-        segment.push([time, pitch]);
-      }
-    });
-    segment.push([end, interpolatePitch(samples, end)]);
-    remainders.push(segment);
   };
   if (converted.length > 0) {
     let cursor = spanStart;
