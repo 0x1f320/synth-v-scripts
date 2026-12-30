@@ -1,3 +1,9 @@
+## [1.1.0-dev.11](https://github.com/0x1f320/synth-v-scripts/compare/v1.1.0-dev.10...v1.1.0-dev.11) (2026-12-30)
+
+### Bug Fixes
+
+* **note-management:** detect pitch lines in the Lua host ([#21](https://github.com/0x1f320/synth-v-scripts/issues/21)) ([737c6c8](https://github.com/0x1f320/synth-v-scripts/commit/737c6c82401821b105f1d2f147ab9ff8c7982472))
+
 ## [1.1.0-dev.10](https://github.com/0x1f320/synth-v-scripts/compare/v1.1.0-dev.9...v1.1.0-dev.10) (2026-12-24)
 
 ### Features
