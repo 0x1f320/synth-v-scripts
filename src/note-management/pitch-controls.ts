@@ -3,10 +3,12 @@ import { type PitchSample, splitCurve, type TimeRange } from "./pitch-line";
 type PitchControl = PitchControlPoint | PitchControlCurve;
 
 export function isCurve(control: PitchControl): control is PitchControlCurve {
+  // Call the method instead of checking its type: the Lua host does not report its methods as
+  // functions, so a type check takes every pitch line for a pitch point.
   try {
-    return typeof control.getPoints === "function";
+    return (control as PitchControlCurve).getPoints().length > 0;
   } catch (_error) {
-    // Lua host objects may raise an error instead of returning nil for a missing method.
+    // Pitch points have no such method.
     return false;
   }
 }

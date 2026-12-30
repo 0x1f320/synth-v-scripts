@@ -26,7 +26,12 @@ end
 local function newPitch(isCurve)
  local control = {}
  property(control, "Position", 0); property(control, "Pitch", 0)
- if isCurve then property(control, "Points", {}) end
+ if isCurve then
+  property(control, "Points", {})
+  -- The native host's methods can be called, but type() does not report them as functions.
+  local getPoints = control.getPoints
+  control.getPoints = setmetatable({}, { __call=function(_, ...) return getPoints(...) end })
+ end
  return control
 end
 local function newAutomation()
